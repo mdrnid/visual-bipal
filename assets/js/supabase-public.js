@@ -5,7 +5,7 @@
  */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from './config.js';
 
-const CACHE_KEY = (APP_CONFIG.cacheKey || 'bipal_publik_cache') + '_v3';
+const CACHE_KEY = (APP_CONFIG.cacheKey || 'bipal_publik_cache') + '_v5';
 const CACHE_TTL_MS = (APP_CONFIG.cacheTtlMinutes || 5) * 60 * 1000;
 
 /**
@@ -57,6 +57,14 @@ function normalizeRecord(row) {
         divisi: rawDivision,
         divisiKlaster,
         fotoUrl: photoUrl(row.photo_path),
+        pendidikan: row.education ? String(row.education).trim() : '',
+        alamatKantor: row.office_address ? String(row.office_address).trim() : '',
+        emailKantor: row.office_email ? String(row.office_email).trim() : '',
+        website: row.website ? String(row.website).trim() : '',
+        facebook: row.facebook ? String(row.facebook).trim() : '',
+        instagram: row.instagram ? String(row.instagram).trim() : '',
+        wakordiv: row.wakordiv ? String(row.wakordiv).trim() : '',
+        masaJabatan: row.term_end ? String(row.term_end).trim() : '',
     };
 }
 
@@ -131,7 +139,7 @@ export async function fetchPersonnel({ force = false } = {}) {
     };
 
     while (hasMore) {
-        const url = `${SUPABASE_URL}/rest/v1/personnel_public?select=id,name,position,district,photo_path,gender,division,wakordiv&order=district.asc,name.asc`;
+        const url = `${SUPABASE_URL}/rest/v1/personnel_public?select=id,name,position,district,photo_path,gender,division,wakordiv,education,office_address,office_email,website,facebook,instagram,term_end&order=district.asc,name.asc`;
         const response = await fetch(url, {
             method: 'GET',
             headers: {
@@ -164,4 +172,60 @@ export async function fetchPersonnel({ force = false } = {}) {
     const normalized = allRows.map(normalizeRecord);
     saveToCache(normalized);
     return normalized;
+}
+
+/**
+ * URL publik berkas bukti penghargaan dari bucket award-proofs
+ */
+export function proofUrl(path) {
+    if (!path) return null;
+    const s = String(path).trim();
+    if (!s) return null;
+    if (s.startsWith('http://') || s.startsWith('https://')) return s;
+    const clean = s.replace(/^\/+/, '').replace(/^award-proofs\//, '');
+    return `${SUPABASE_URL}/storage/v1/object/public/award-proofs/${clean}`;
+}
+
+/**
+ * Mengambil data penghargaan publik per personel dari Supabase REST API.
+ * @param {string} personnelId - UUID personel
+ * @returns {Promise<Array<{ id: string, title: string, category: string, issuer: string, awardedOn: string, fileUrl: string|null }>>}
+ */
+export async function fetchAwards(personnelId) {
+    if (!personnelId) return [];
+
+    const headers = {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+        'Accept-Profile': 'api',
+        'Accept': 'application/json',
+    };
+
+    try {
+        const cols = 'id,title,category,issuer,awarded_on,proof_object_path,proof_local_path';
+        const awardsUrl = `${SUPABASE_URL}/rest/v1/awards?select=${cols}&personnel_id=eq.${encodeURIComponent(personnelId)}&order=awarded_on.desc.nullslast`;
+        let response = await fetch(awardsUrl, { method: 'GET', headers });
+
+        // Fallback jika tabel awards belum diizinkan
+        if (!response.ok) {
+            const fallbackUrl = `${SUPABASE_URL}/rest/v1/awards_public?select=${cols}&personnel_id=eq.${encodeURIComponent(personnelId)}&order=awarded_on.desc.nullslast`;
+            response = await fetch(fallbackUrl, { method: 'GET', headers });
+        }
+
+        if (!response.ok) return [];
+
+        const rows = await response.json();
+        if (!Array.isArray(rows)) return [];
+
+        return rows.map(r => ({
+            id: r.id,
+            title: r.title || '',
+            category: r.category || '',
+            issuer: r.issuer || '',
+            awardedOn: r.awarded_on || '',
+            fileUrl: proofUrl(r.proof_object_path || r.proof_local_path),
+        }));
+    } catch {
+        return [];
+    }
 }

@@ -4,6 +4,7 @@
  * filter bar, KPI, drawer 4 field, dan banner status.
  */
 import { esc, initials } from './text-utils.js';
+import { fetchAwards } from './supabase-public.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -35,15 +36,14 @@ export function showState(kind, title, detail = '') {
     }
     box.hidden = false;
     box.className = 'state state--' + kind;
+    const iconSvg = kind === 'error'
+        ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+        : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
     box.innerHTML =
         kind === 'loading'
             ? '<div class="spinner"></div><p>' + esc(title) + '</p>'
-            : '<div class="state__icon">' +
-              (kind === 'error' ? '⚠️' : '📄') +
-              '</div>' +
-              '<h2>' +
-              esc(title) +
-              '</h2>' +
+            : '<div class="state__icon">' + iconSvg + '</div>' +
+              '<h2>' + esc(title) + '</h2>' +
               (detail ? '<p>' + esc(detail) + '</p>' : '');
 }
 
@@ -221,9 +221,110 @@ export function renderPersonnelGrid(containerEl, records, onSelectPerson) {
 }
 
 /**
- * Drawer Detail Personel Minimalis (Hanya 4 field)
+ * Drawer Detail Personel Lengkap
  */
 let lastFocusedTrigger = null;
+
+/**
+ * Format tanggal ISO ke format Indonesia
+ */
+function formatTanggal(dateStr) {
+    if (!dateStr) return '';
+    try {
+        const d = new Date(dateStr);
+        return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch {
+        return dateStr;
+    }
+}
+
+/**
+ * Render sosial media links
+ */
+function renderSocialLinks(person) {
+    const links = [];
+    if (person.instagram) {
+        const handle = person.instagram.replace(/^@/, '').replace(/^https?:\/\/(www\.)?instagram\.com\//, '').replace(/\/$/, '');
+        links.push(`
+            <a class="social-chip social-chip--ig" href="https://instagram.com/${esc(handle)}" target="_blank" rel="noopener" title="Instagram">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+                <span>@${esc(handle)}</span>
+            </a>
+        `);
+    }
+    if (person.facebook) {
+        const fbUrl = person.facebook.startsWith('http') ? person.facebook : `https://facebook.com/${person.facebook}`;
+        const fbName = person.facebook.replace(/^https?:\/\/(www\.)?facebook\.com\//, '').replace(/\/$/, '');
+        links.push(`
+            <a class="social-chip social-chip--fb" href="${esc(fbUrl)}" target="_blank" rel="noopener" title="Facebook">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+                <span>${esc(fbName || person.facebook)}</span>
+            </a>
+        `);
+    }
+    if (person.website) {
+        const siteUrl = person.website.startsWith('http') ? person.website : `https://${person.website}`;
+        const siteName = person.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+        links.push(`
+            <a class="social-chip social-chip--web" href="${esc(siteUrl)}" target="_blank" rel="noopener" title="Website">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span>${esc(siteName)}</span>
+            </a>
+        `);
+    }
+    if (person.emailKantor) {
+        links.push(`
+            <a class="social-chip social-chip--email" href="mailto:${esc(person.emailKantor)}" title="Email Kantor">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                <span>${esc(person.emailKantor)}</span>
+            </a>
+        `);
+    }
+    return links.join('');
+}
+
+function renderAwardsHtml(awards) {
+    if (!awards || awards.length === 0) {
+        return `
+            <div class="drawer-section">
+                <div class="drawer-section__header">
+                    <h3 class="drawer-section__title">Penghargaan</h3>
+                </div>
+                <p class="awards__empty">Belum ada data penghargaan tercatat.</p>
+            </div>
+        `;
+    }
+    const items = awards.map(a => {
+        const meta = [];
+        if (a.category) meta.push(`<span class="award-tag">${esc(a.category)}</span>`);
+        if (a.issuer) meta.push(`<span class="award-tag award-tag--issuer">${esc(a.issuer)}</span>`);
+        if (a.awardedOn) meta.push(`<span class="award-tag award-tag--date">${esc(formatTanggal(a.awardedOn))}</span>`);
+        return `
+            <li class="award-item">
+                <div class="award-item__title">${esc(a.title)}</div>
+                <div class="award-item__footer">
+                    ${meta.length ? '<div class="award-item__meta">' + meta.join('') + '</div>' : ''}
+                    ${a.fileUrl ? `
+                        <a class="award__link" href="${esc(a.fileUrl)}" target="_blank" rel="noopener" title="Lihat Berkas Dokumen">
+                            <span class="award__badge award__badge--pdf">PDF</span>
+                            <span>Lihat Berkas ↗</span>
+                        </a>
+                    ` : ''}
+                </div>
+            </li>
+        `;
+    }).join('');
+
+    return `
+        <div class="drawer-section">
+            <div class="drawer-section__header">
+                <h3 class="drawer-section__title">Penghargaan</h3>
+                <span class="drawer-section__count">${awards.length}</span>
+            </div>
+            <ul class="awards-list">${items}</ul>
+        </div>
+    `;
+}
 
 export function openPublicDrawer(person) {
     const drawer = $('#drawer');
@@ -236,31 +337,88 @@ export function openPublicDrawer(person) {
 
     const bodyEl = $('#drawerBody');
     if (bodyEl) {
+        // Determine social media links
+        const socialHtml = renderSocialLinks(person);
+        const hasSocial = socialHtml.length > 0;
+
+        // Build info rows - only show non-empty fields
+        const infoRows = [];
+        infoRows.push({ label: 'Nama Lengkap', value: person.nama });
+        infoRows.push({ label: 'Jabatan', value: person.jabatan });
+        infoRows.push({ label: 'Kabupaten / Kota', value: person.kabkota });
+
+        if (person.pendidikan) {
+            infoRows.push({ label: 'Jenjang Pendidikan', value: person.pendidikan });
+        }
+        if (person.divisi) {
+            infoRows.push({ label: 'Divisi', value: person.divisi });
+        }
+        if (person.wakordiv && person.wakordiv !== person.divisi) {
+            infoRows.push({ label: 'Koordinator Divisi', value: person.wakordiv });
+        }
+        if (person.alamatKantor) {
+            infoRows.push({ label: 'Alamat Kantor', value: person.alamatKantor });
+        }
+        if (person.masaJabatan) {
+            infoRows.push({ label: 'Akhir Masa Jabatan', value: formatTanggal(person.masaJabatan) });
+        }
+
+        const dlRows = infoRows.map(r => `
+            <div class="public-dl__row">
+                <dt>${esc(r.label)}</dt>
+                <dd>${esc(r.value)}</dd>
+            </div>
+        `).join('');
+
         bodyEl.innerHTML = `
             <div class="public-drawer-profile">
                 <div style="display: flex; justify-content: center; margin-bottom: 16px;">
                     ${avatarHtml(person, { size: 'xl' })}
                 </div>
                 <h3 class="public-drawer-name">${esc(person.nama)}</h3>
-                <span class="public-drawer-badge">${esc(person.jabatan)}</span>
+                <div class="public-drawer-badges">
+                    <span class="public-drawer-badge">${esc(person.jabatan)}</span>
+                    ${person.pendidikan ? '<span class="public-drawer-edu">' + esc(person.pendidikan) + '</span>' : ''}
+                </div>
             </div>
 
-            <dl class="public-dl">
-                <div class="public-dl__row">
-                    <dt>Nama Lengkap</dt>
-                    <dd>${esc(person.nama)}</dd>
+            <div class="drawer-section">
+                <div class="drawer-section__header">
+                    <h3 class="drawer-section__title">Informasi Personel</h3>
                 </div>
-                <div class="public-dl__row">
-                    <dt>Jabatan</dt>
-                    <dd>${esc(person.jabatan)}</dd>
+                <dl class="public-dl">${dlRows}</dl>
+            </div>
+
+            ${hasSocial ? `
+                <div class="drawer-section">
+                    <div class="drawer-section__header">
+                        <h3 class="drawer-section__title">Kontak & Media Sosial</h3>
+                    </div>
+                    <div class="social-links">${socialHtml}</div>
                 </div>
-                <div class="public-dl__row">
-                    <dt>Kabupaten / Kota</dt>
-                    <dd>${esc(person.kabkota)}</dd>
+            ` : ''}
+
+            <div id="drawerAwardsSection">
+                <div class="drawer-section">
+                    <div class="drawer-section__header">
+                        <h3 class="drawer-section__title">Penghargaan</h3>
+                    </div>
+                    <div class="awards-loading">
+                        <div class="spinner spinner--sm"></div>
+                        <span>Memuat data penghargaan…</span>
+                    </div>
                 </div>
-            </dl>
+            </div>
         `;
         hydrateAvatars(bodyEl);
+
+        // Fetch awards asynchronously
+        fetchAwards(person.id).then(awards => {
+            const awardsEl = bodyEl.querySelector('#drawerAwardsSection');
+            if (awardsEl) {
+                awardsEl.innerHTML = renderAwardsHtml(awards);
+            }
+        });
     }
 
     drawer.hidden = false;
