@@ -2,7 +2,7 @@
  * Inisialisasi & Logika Utama BIPAL Publik (Read-Only)
  * Tampilan & Visualisasi identik dengan Project Utama, Zero Sensitive Data.
  */
-import { fetchPersonnel } from './supabase-public.js?v=6';
+import { fetchPersonnel } from './supabase-public.js?v=7';
 import { countBy, kpiProvinsi, kpiKabkota } from './analytics.js?v=6';
 import { ensureChartLib, applyDefaults, barChart, donutChart, PALETTE } from './charts.js?v=6';
 import {
@@ -16,7 +16,7 @@ import {
     renderPersonnelGrid,
     openPublicDrawer,
     closeDrawer,
-} from './ui.js?v=6';
+} from './ui.js?v=7';
 
 // State Aplikasi
 let allRecords = [];

@@ -3,10 +3,10 @@
  * Menggunakan SUPABASE_ANON_KEY dengan schema 'api' (view personnel_public).
  * Zero PII, zero secret.
  */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from './config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from './config.js?v=7';
 
-const CACHE_KEY = (APP_CONFIG.cacheKey || 'bipal_publik_cache') + '_v5';
-const CACHE_TTL_MS = (APP_CONFIG.cacheTtlMinutes || 5) * 60 * 1000;
+const CACHE_KEY = (APP_CONFIG.cacheKey || 'bipal_publik_cache') + '_v6';
+const CACHE_TTL_MS = (APP_CONFIG.cacheTtlMinutes ?? 1) * 60 * 1000;
 
 /**
  * Menghasilkan URL publik foto dari bucket storage public-photos
@@ -142,6 +142,7 @@ export async function fetchPersonnel({ force = false } = {}) {
         const url = `${SUPABASE_URL}/rest/v1/personnel_public?select=id,name,position,district,photo_path,gender,division,wakordiv,education,office_address,office_email,website,facebook,instagram,term_end&order=district.asc,name.asc`;
         const response = await fetch(url, {
             method: 'GET',
+            cache: 'no-store',
             headers: {
                 ...headers,
                 'Range': `${offset}-${offset + pageSize - 1}`,

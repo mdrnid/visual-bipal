@@ -61,7 +61,7 @@ export const APP_CONFIG = {
     subtitle: 'Biodata Pengawas Pemilu — Direktori Publik',
     orgName: 'Bawaslu Provinsi Sulawesi Selatan',
     cacheKey: 'bipal_publik_cache_v1',
-    cacheTtlMinutes: 5,
+    cacheTtlMinutes: 1,
 };
 `;
 

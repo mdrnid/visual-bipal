@@ -4,7 +4,7 @@
  * filter bar, KPI, drawer 4 field, dan banner status.
  */
 import { esc, initials } from './text-utils.js';
-import { fetchAwards } from './supabase-public.js';
+import { fetchAwards } from './supabase-public.js?v=7';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -353,9 +353,10 @@ export function openPublicDrawer(person) {
         if (person.divisi) {
             infoRows.push({ label: 'Divisi', value: person.divisi });
         }
-        if (person.wakordiv && person.wakordiv !== person.divisi) {
-            infoRows.push({ label: 'Koordinator Divisi', value: person.wakordiv });
-        }
+        infoRows.push({
+            label: 'Wakil Koordinator Divisi',
+            value: person.wakordiv || '-',
+        });
         if (person.alamatKantor) {
             infoRows.push({ label: 'Alamat Kantor', value: person.alamatKantor });
         }
