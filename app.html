@@ -20,7 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./assets/css/styles.css?v=9" />
+<link rel="stylesheet" href="./assets/css/styles.css?v=10" />
 </head>
 <body>
 <a class="skip-link" href="#main">Lewati ke konten utama</a>
@@ -46,6 +46,7 @@
   <nav class="tabs" role="tablist" aria-label="Navigasi Tampilan">
     <button class="tab is-active" role="tab" id="tab-overview" aria-controls="view-overview" aria-selected="true" data-view="overview">Ringkasan</button>
     <button class="tab" role="tab" id="tab-directory" aria-controls="view-directory" aria-selected="false" data-view="directory">Direktori</button>
+    <button class="tab" role="tab" id="tab-adhoc" aria-controls="view-adhoc" aria-selected="false" data-view="adhoc">Pengawas Adhoc <span class="badge" id="adhocBadge" hidden></span></button>
   </nav>
 </header>
 
@@ -184,6 +185,137 @@
     </div>
   </section>
 
+  <!-- ============ PENGAWAS ADHOC 2024 (PEMILU & PEMILIHAN — PUBLIK, ZERO PII) ============ -->
+  <section class="view" id="view-adhoc" role="tabpanel" aria-labelledby="tab-adhoc" data-view="adhoc" hidden>
+    <div class="adhoc-top-head">
+      <div>
+        <h2 style="margin: 0; font-size: 20px; color: var(--brand-dark);">Pengawas Adhoc 2024</h2>
+        <p class="muted" style="margin: 4px 0 0; font-size: 13px;">Dikelompokkan berdasarkan sumber berkas &amp; sheet asli: <strong>Pemilu 2024</strong> (2 sheet) dan <strong>Pemilihan 2024</strong> (3 sheet).</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn--primary" id="btnAdhocAll" type="button">Semua Adhoc <span class="adhoc-count-chip" id="adhocCountAll">0</span></button>
+      </div>
+    </div>
+
+    <!-- Pemilih Kelompok Berkas & Sheet -->
+    <div class="adhoc-groups-grid">
+      <!-- Grup 1: PEMILU 2024 (2 Sheet) -->
+      <article class="panel adhoc-event-card" data-event-card="PEMILU_2024">
+        <div class="adhoc-event-card__head">
+          <div>
+            <span class="adhoc-badge adhoc-badge--pemilu">PEMILU 2024</span>
+            <h3>Rekap Pengawas Adhoc Pemilu 2024</h3>
+            <p class="muted">2 Kelompok Sheet · Kecamatan &amp; Kelurahan / Desa</p>
+          </div>
+          <button type="button" class="adhoc-event-total" data-adhoc-select="PEMILU_2024|" title="Tampilkan semua data Pemilu 2024">
+            <strong id="adhocCountPemilu">0</strong>
+            <span>Total Pemilu</span>
+          </button>
+        </div>
+        <div class="adhoc-sheet-pills">
+          <button type="button" class="adhoc-pill" data-adhoc-select="PEMILU_2024|KECAMATAN">
+            <span class="adhoc-pill__title">Sheet: Kecamatan</span>
+            <span class="adhoc-pill__count" id="adhocCountPemiluKec">0</span>
+          </button>
+          <button type="button" class="adhoc-pill" data-adhoc-select="PEMILU_2024|KELURAHANDESA">
+            <span class="adhoc-pill__title">Sheet: Kelurahan / Desa</span>
+            <span class="adhoc-pill__count" id="adhocCountPemiluDesa">0</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Grup 2: PEMILIHAN 2024 (3 Sheet) -->
+      <article class="panel adhoc-event-card" data-event-card="PEMILIHAN_2024">
+        <div class="adhoc-event-card__head">
+          <div>
+            <span class="adhoc-badge adhoc-badge--pemilihan">PEMILIHAN 2024</span>
+            <h3>Rekap Pengawas Adhoc Pemilihan 2024</h3>
+            <p class="muted">3 Kelompok Sheet · PANWASCAM, PKD, dan PTPS</p>
+          </div>
+          <button type="button" class="adhoc-event-total" data-adhoc-select="PEMILIHAN_2024|" title="Tampilkan semua data Pemilihan 2024">
+            <strong id="adhocCountPemilihan">0</strong>
+            <span>Total Pemilihan</span>
+          </button>
+        </div>
+        <div class="adhoc-sheet-pills">
+          <button type="button" class="adhoc-pill" data-adhoc-select="PEMILIHAN_2024|PANWASCAM">
+            <span class="adhoc-pill__title">Sheet: PANWASCAM</span>
+            <span class="adhoc-pill__count" id="adhocCountPemilihanPanwas">0</span>
+          </button>
+          <button type="button" class="adhoc-pill" data-adhoc-select="PEMILIHAN_2024|PKD">
+            <span class="adhoc-pill__title">Sheet: PKD</span>
+            <span class="adhoc-pill__count" id="adhocCountPemilihanPkd">0</span>
+          </button>
+          <button type="button" class="adhoc-pill" data-adhoc-select="PEMILIHAN_2024|PTPS">
+            <span class="adhoc-pill__title">Sheet: PTPS</span>
+            <span class="adhoc-pill__count" id="adhocCountPemilihanPtps">0</span>
+          </button>
+        </div>
+      </article>
+    </div>
+
+    <!-- Grafik Ringkasan Adhoc -->
+    <div class="adhoc-charts-grid">
+      <article class="panel chart">
+        <header class="panel__head">
+          <h2 id="adhocChartDistrictTitle">Sebaran Pengawas Adhoc per Kabupaten / Kota</h2>
+          <span class="hint" id="adhocHintDistrict"></span>
+        </header>
+        <div class="canvas-wrap canvas-wrap--tall"><canvas id="chAdhocDistrict" aria-label="Grafik sebaran pengawas adhoc per kab/kota"></canvas></div>
+      </article>
+      <article class="panel chart">
+        <header class="panel__head">
+          <h2 id="adhocChartGroupTitle">Proporsi 5 Kelompok Sheet</h2>
+          <span class="hint" id="adhocHintGroup"></span>
+        </header>
+        <div class="canvas-wrap canvas-wrap--tall"><canvas id="chAdhocGroup" aria-label="Grafik proporsi kelompok sheet pengawas adhoc"></canvas></div>
+      </article>
+    </div>
+
+    <!-- Filter Bar Khusus Adhoc (Publik) -->
+    <section class="panel filterbar" id="adhocFilterBar" style="margin-top: 16px;">
+      <div class="field field--grow">
+        <label for="adhocSearch">Pencarian Adhoc</label>
+        <input type="search" id="adhocSearch" placeholder="Cari nama, kab/kota, kecamatan, desa/kelurahan, atau TPS…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="adhocDistrict">Kabupaten / Kota</label>
+        <select id="adhocDistrict"><option value="">Semua Kab/Kota</option></select>
+      </div>
+      <div class="field">
+        <label for="adhocSubdistrict">Kecamatan</label>
+        <select id="adhocSubdistrict" disabled><option value="">Pilih Kab/Kota dahulu</option></select>
+      </div>
+      <div class="field field--auto">
+        <label>&nbsp;</label>
+        <button class="btn btn--ghost" id="btnAdhocReset" type="button">Reset Filter</button>
+      </div>
+    </section>
+
+    <!-- Tabel Publik Adhoc (Paginated, Zero PII) -->
+    <div class="panel" style="margin-top: 16px;">
+      <div class="panel__head">
+        <h2>Daftar Pengawas Adhoc <span class="muted" id="adhocTableCount">(0 orang)</span></h2>
+        <span class="hint" id="adhocActiveGroupLabel">Semua Event &amp; 5 Sheet</span>
+      </div>
+      <div class="tbl-scroll">
+        <table id="adhocGrid">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <span class="muted" id="adhocPagerInfo"></span>
+        <div class="pager__ctrl">
+          <label for="adhocPageSize" class="sr-only">Baris per halaman</label>
+          <select id="adhocPageSize"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select>
+          <button class="btn btn--ghost" id="adhocPrevPage" type="button">Sebelumnya</button>
+          <button class="btn btn--ghost" id="adhocNextPage" type="button">Berikutnya</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <!-- Drawer Detail Personel Minimalis (Hanya 4 Data Publik) -->
@@ -239,6 +371,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script type="module" src="./assets/js/app.js?v=7"></script>
+<script type="module" src="./assets/js/app.js?v=8"></script>
 </body>
 </html>

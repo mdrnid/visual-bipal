@@ -4,7 +4,7 @@
  * filter bar, KPI, drawer 4 field, dan banner status.
  */
 import { esc, initials } from './text-utils.js';
-import { fetchAwards } from './supabase-public.js?v=7';
+import { fetchAwards } from './supabase-public.js?v=8';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];

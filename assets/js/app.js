@@ -2,9 +2,9 @@
  * Inisialisasi & Logika Utama BIPAL Publik (Read-Only)
  * Tampilan & Visualisasi identik dengan Project Utama, Zero Sensitive Data.
  */
-import { fetchPersonnel } from './supabase-public.js?v=7';
+import { fetchPersonnel } from './supabase-public.js?v=8';
 import { countBy, kpiProvinsi, kpiKabkota } from './analytics.js?v=6';
-import { ensureChartLib, applyDefaults, barChart, donutChart, PALETTE } from './charts.js?v=6';
+import { ensureChartLib, applyDefaults, barChart, donutChart, destroyAll, PALETTE } from './charts.js?v=6';
 import {
     $,
     $$,
@@ -16,11 +16,13 @@ import {
     renderPersonnelGrid,
     openPublicDrawer,
     closeDrawer,
-} from './ui.js?v=7';
+} from './ui.js?v=8';
+import { initAdhocPublic, loadAdhocPublic } from './adhoc-public.js?v=8';
 
 // State Aplikasi
 let allRecords = [];
-let currentView = 'overview'; // 'overview' | 'directory'
+let currentView = 'overview'; // 'overview' | 'directory' | 'adhoc'
+let lastRenderedView = '';
 let selectedDistrict = null; // null: Level 1 (Kab/Kota), string: Level 2 (Personel Kab/Kota)
 let activeSort = 'nama';
 
@@ -194,16 +196,34 @@ function updateView() {
         t.setAttribute('aria-selected', isSelected ? 'true' : 'false');
     });
 
+    if (lastRenderedView && lastRenderedView !== currentView) {
+        destroyAll();
+    }
+    lastRenderedView = currentView;
+
     const overviewSection = $('#view-overview');
     const directorySection = $('#view-directory');
+    const adhocSection = $('#view-adhoc');
+    const filterBar = $('#filterBar');
+
+    if (filterBar) {
+        filterBar.hidden = currentView === 'adhoc';
+    }
 
     if (currentView === 'overview') {
         if (overviewSection) overviewSection.hidden = false;
         if (directorySection) directorySection.hidden = true;
+        if (adhocSection) adhocSection.hidden = true;
         renderOverview();
+    } else if (currentView === 'adhoc') {
+        if (overviewSection) overviewSection.hidden = true;
+        if (directorySection) directorySection.hidden = true;
+        if (adhocSection) adhocSection.hidden = false;
+        loadAdhocPublic();
     } else {
         if (overviewSection) overviewSection.hidden = true;
         if (directorySection) directorySection.hidden = false;
+        if (adhocSection) adhocSection.hidden = true;
         renderDirectoryView();
     }
 }
@@ -213,7 +233,10 @@ function updateView() {
 function handleHashChange() {
     const hash = window.location.hash || '#/ringkasan';
 
-    if (hash.startsWith('#/kabkota/')) {
+    if (hash === '#/adhoc' || hash.startsWith('#/adhoc/')) {
+        currentView = 'adhoc';
+        selectedDistrict = null;
+    } else if (hash.startsWith('#/kabkota/')) {
         currentView = 'directory';
         const rawDistrict = hash.replace('#/kabkota/', '').trim();
         selectedDistrict = decodeURIComponent(rawDistrict);
@@ -281,6 +304,10 @@ function setupEventListeners() {
         window.location.hash = '#/direktori';
     });
 
+    $('#tab-adhoc')?.addEventListener('click', () => {
+        window.location.hash = '#/adhoc';
+    });
+
     window.addEventListener('hashchange', handleHashChange);
 
     // Tombol Back di Head Detail
@@ -339,7 +366,11 @@ function setupEventListeners() {
     });
 
     $('#btnRefresh')?.addEventListener('click', () => {
-        loadData(true);
+        if (currentView === 'adhoc') {
+            loadAdhocPublic({ force: true });
+        } else {
+            loadData(true);
+        }
     });
 
     $('#drawer')?.addEventListener('click', (e) => {
@@ -384,5 +415,6 @@ function setupEventListeners() {
 
 document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
+    initAdhocPublic();
     loadData(false);
 });

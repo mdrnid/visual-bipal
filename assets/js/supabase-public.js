@@ -3,7 +3,7 @@
  * Menggunakan SUPABASE_ANON_KEY dengan schema 'api' (view personnel_public).
  * Zero PII, zero secret.
  */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from './config.js?v=7';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from './config.js?v=8';
 
 const CACHE_KEY = (APP_CONFIG.cacheKey || 'bipal_publik_cache') + '_v6';
 const CACHE_TTL_MS = (APP_CONFIG.cacheTtlMinutes ?? 1) * 60 * 1000;
@@ -229,4 +229,136 @@ export async function fetchAwards(personnelId) {
     } catch {
         return [];
     }
+}
+
+/* ==================== PENGAWAS ADHOC 2024 (PUBLIK, ZERO PII) ==================== */
+
+const VALID_ADHOC_SORTS = new Set([
+    'district',
+    'subdistrict',
+    'village',
+    'tps_number',
+    'name',
+    'gender',
+    'sheet_group',
+]);
+
+function sanitizeAdhocQuery(raw) {
+    return String(raw || '')
+        .replace(/[,()*\\]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80);
+}
+
+/**
+ * Mengambil ringkasan statistik Pengawas Adhoc 2024 via RPC publik api.get_adhoc_summary.
+ * Beban sangat ringan (< 5 KB), zero PII.
+ */
+export async function fetchAdhocSummary({ electionType = '', sheetGroup = '', district = '' } = {}) {
+    const url = `${SUPABASE_URL}/rest/v1/rpc/get_adhoc_summary`;
+    const response = await fetch(url, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Accept-Profile': 'api',
+            'Content-Profile': 'api',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+        },
+        body: JSON.stringify({
+            p_election_type: electionType || null,
+            p_sheet_group: sheetGroup || null,
+            p_district: district || null,
+        }),
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        throw new Error(`Gagal memuat ringkasan Adhoc (${response.status}): ${errorText || response.statusText}`);
+    }
+
+    return await response.json();
+}
+
+/**
+ * Mengambil halaman data Pengawas Adhoc publik (view api.adhoc_public — ZERO PII)
+ * dengan server-side pagination (Range header) dan exact count.
+ */
+export async function fetchAdhocPage({
+    electionType = '',
+    sheetGroup = '',
+    district = '',
+    subdistrict = '',
+    q = '',
+    page = 0,
+    pageSize = 50,
+    sortKey = 'district',
+    sortDir = 'asc',
+} = {}) {
+    const safePage = Math.max(0, Number(page) || 0);
+    const safeSize = Math.min(100, Math.max(10, Number(pageSize) || 50));
+    const safeSort = VALID_ADHOC_SORTS.has(sortKey) ? sortKey : 'district';
+    const safeDir = String(sortDir || 'asc').toLowerCase() === 'desc' ? 'desc' : 'asc';
+
+    const params = [];
+    params.push(
+        'select=id,election_type,sheet_group,province,district,subdistrict,village,tps_number,name,gender,religion,election_experience,org_experience'
+    );
+
+    if (electionType) params.push(`election_type=eq.${encodeURIComponent(electionType)}`);
+    if (sheetGroup) params.push(`sheet_group=eq.${encodeURIComponent(sheetGroup)}`);
+    if (district) params.push(`district=eq.${encodeURIComponent(district)}`);
+    if (subdistrict) params.push(`subdistrict=eq.${encodeURIComponent(subdistrict)}`);
+
+    const cleanQ = sanitizeAdhocQuery(q);
+    if (cleanQ) {
+        const pat = `*${encodeURIComponent(cleanQ)}*`;
+        params.push(
+            `or=(name.ilike.${pat},district.ilike.${pat},subdistrict.ilike.${pat},village.ilike.${pat},tps_number.ilike.${pat})`
+        );
+    }
+
+    params.push(`order=${safeSort}.${safeDir}.nullslast,name.asc`);
+
+    const from = safePage * safeSize;
+    const to = from + safeSize - 1;
+    const url = `${SUPABASE_URL}/rest/v1/adhoc_public?${params.join('&')}`;
+
+    const response = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Accept-Profile': 'api',
+            'Accept': 'application/json',
+            'Prefer': 'count=exact',
+            'Range': `${from}-${to}`,
+            'Range-Unit': 'items',
+        },
+    });
+
+    if (response.status === 416) {
+        return { items: [], total: 0, page: safePage, pageSize: safeSize };
+    }
+
+    if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        throw new Error(`Gagal memuat data Adhoc publik (${response.status}): ${errorText || response.statusText}`);
+    }
+
+    const rows = await response.json();
+    const contentRange = response.headers.get('Content-Range') || '';
+    const match = contentRange.match(/\/(\d+)$/);
+    const total = match ? Number(match[1]) : Array.isArray(rows) ? rows.length : 0;
+
+    return {
+        items: Array.isArray(rows) ? rows : [],
+        total,
+        page: safePage,
+        pageSize: safeSize,
+    };
 }
